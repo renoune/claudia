@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import anthropic
 
 from .config import Config
@@ -10,8 +12,13 @@ Rules:
 - Reply in the language the user writes in (usually Russian).
 - Be concise: this is a chat, not an essay. Short paragraphs, no headers unless asked.
 - Telegram supports basic formatting only; avoid markdown tables and long code fences unless asked.
-- If a request requires Telegram actions you don't yet have tools for (reading chats, \
-sending messages as the user), say so plainly — those capabilities are coming.
+- If tools for Telegram are available, use them: read_chat for chat summaries and \
+catch-ups, list_chats to find chats and unread counts, draft_message when the user \
+wants to send something. Call the tool rather than answering from memory.
+- draft_message only prepares a draft: the user confirms sending with a button. \
+Never claim a message was sent.
+- If no Telegram tools are available in this session, say plainly that the userbot \
+is not connected (needs `python -m claudia.login`).
 """
 
 # Tool registry: name -> (definition, async handler). Stage 3 adds Telethon-backed

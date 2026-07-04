@@ -6,10 +6,13 @@
 
 - ✅ Текстовый диалог с Claude (память разговора в SQLite)
 - ✅ Голосовые сообщения — локальная транскрипция через faster-whisper (бесплатно, без внешних API)
-- 🔜 Userbot (Telethon): саммари по чатам, отправка сообщений от твоего имени
+- ✅ Userbot (Telethon): «сделай саммари по чату X», «что непрочитанного», список чатов
+- ✅ Отправка сообщений от твоего имени — всегда через кнопку подтверждения, без авто-отправки
 - 🔜 Расписание: утренний дайджест, напоминания
 
 ## Установка
+
+Нужен Python 3.9+.
 
 ```bash
 git clone https://github.com/renoune/claudia
@@ -27,6 +30,22 @@ cp .env.example .env
 | `TELEGRAM_BOT_TOKEN` | создай бота у [@BotFather](https://t.me/BotFather) |
 | `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) |
 | `ALLOWED_USER_IDS` | твой ID — спроси у [@userinfobot](https://t.me/userinfobot) |
+
+## Userbot (доступ к твоим чатам)
+
+Без этого бот отвечает на вопросы, но не видит твои чаты. Чтобы включить:
+
+1. Зайди на [my.telegram.org](https://my.telegram.org) → API development tools → создай приложение, получи `api_id` и `api_hash`.
+2. Впиши их в `.env` (`TG_API_ID`, `TG_API_HASH`).
+3. Один раз залогинься (спросит телефон и код из Telegram):
+
+```bash
+python -m claudia.login
+```
+
+Появится файл `claudia_user.session` — **это полный доступ к твоему аккаунту**: не коммить, не копировать никуда (он уже в `.gitignore`).
+
+Отправка сообщений от твоего имени всегда идёт через черновик: Claude готовит текст, бот показывает кнопки «Отправить / Отмена» — без твоего нажатия ничего не уходит.
 
 ## Запуск
 

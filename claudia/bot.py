@@ -1,15 +1,24 @@
+from __future__ import annotations
+
 import logging
 import uuid
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 from .agent import Agent
 from .config import Config
 from .memory import Memory
+from .tools import pending
 from .transcribe import Transcriber
+from .userbot import Userbot
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +37,7 @@ def split_message(text: str, limit: int = TG_MESSAGE_LIMIT) -> list[str]:
     return parts
 
 
-def build_dispatcher(cfg: Config) -> Dispatcher:
+def build_dispatcher(cfg: Config, userbot: Userbot | None = None) -> Dispatcher:
     memory = Memory(cfg.db_path)
     agent = Agent(cfg, memory)
     transcriber = Transcriber(cfg.whisper_model)
@@ -37,6 +46,7 @@ def build_dispatcher(cfg: Config) -> Dispatcher:
     router = Router()
     # Whitelist: ignore everyone except the owner(s)
     router.message.filter(F.from_user.id.in_(cfg.allowed_user_ids))
+    router.callback_query.filter(F.from_user.id.in_(cfg.allowed_user_ids))
 
     @router.message(CommandStart())
     async def cmd_start(message: Message):
@@ -60,6 +70,43 @@ def build_dispatcher(cfg: Config) -> Dispatcher:
             return
         for part in split_message(reply):
             await message.answer(part)
+        draft = pending.draft
+        if draft is not None:
+            kb = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(text="✅ Отправить", callback_data="send:yes"),
+                        InlineKeyboardButton(text="❌ Отмена", callback_data="send:no"),
+                    ]
+                ]
+            )
+            await message.answer(
+                f"📤 Черновик для «{draft.title}»:\n\n{draft.text}", reply_markup=kb
+            )
+
+    @router.callback_query(F.data.startswith("send:"))
+    async def on_send_decision(cb: CallbackQuery):
+        draft = pending.pop()
+        if draft is None:
+            await cb.answer("Черновик устарел.")
+            await cb.message.edit_reply_markup(reply_markup=None)
+            return
+        if cb.data == "send:yes" and userbot is not None:
+            try:
+                await userbot.send(draft.entity, draft.text)
+            except Exception:
+                log.exception("send failed")
+                await cb.message.edit_text(
+                    f"⚠️ Не удалось отправить в «{draft.title}», посмотри логи."
+                )
+                await cb.answer()
+                return
+            await cb.message.edit_text(
+                f"✅ Отправлено в «{draft.title}»:\n\n{draft.text}"
+            )
+        else:
+            await cb.message.edit_text(f"❌ Отменено (черновик для «{draft.title}»).")
+        await cb.answer()
 
     @router.message(F.voice)
     async def on_voice(message: Message, bot: Bot):
